@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>One-Way Continuous Slab Designer (ACI 318)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* Custom Styles for Modern Vibrant Dark Theme */
+        :root {
+            --primary-color: #7c3aed; /* Vibrant Purple */
+            --secondary-color: #d946ef; /* Bright Magenta */
+            --bg-light: #0f0a1a; /* Very Dark Purple */
+            --bg-card: #1a1428; /* Dark Purple Card */
+            --text-dark: #f1f5f9; /* White Text */
+            --text-light: #cbd5e1; /* Light Gray */
+            --accent: #d946ef; /* Magenta Accent */
+            --accent-light: #ec4899; /* Pink Accent */
+        }
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #0f0a1a 0%, #1a0f2e 100%);
+            color: var(--text-dark);
+            min-height: 100vh;
+        }
+        .input-label {
+            color: var(--text-dark);
+            font-weight: 600;
+            letter-spacing: 0.3px;
+        }
+        .card {
+            background: linear-gradient(135deg, rgba(124, 58, 237, 0.05) 0%, rgba(217, 70, 239, 0.05) 100%);
+            background-color: var(--bg-card);
+            border-radius: 0.75rem;
+            box-shadow: 0 10px 15px -3px rgba(217, 70, 239, 0.15);
+            border: 1px solid rgba(217, 70, 239, 0.3);
+            backdrop-filter: blur(10px);
+        }
+        .treeview-header th {
+            background: linear-gradient(135deg, #7c3aed 0%, #d946ef 100%);
+            color: #f1f5f9; /* Slate 100 */
+            padding: 0.875rem 0.5rem;
+            font-weight: 700;
+            letter-spacing: 0.5px;
+            border-bottom: 2px solid var(--accent-light);
+        }
+        .fail-row {
+            background-color: #7f1d1d; /* Red 900 */
+            color: #fca5a5; /* Red 300 */
+            font-weight: 600;
+        }
+        sub, sup {
+            font-size: 0.85em;
+            line-height: 1;
+        }
+        .sub-label {
+            font-size: 0.85em;
+            vertical-align: sub;
+        }
+        .sup-label {
+            font-size: 0.85em;
+            vertical-align: super;
+        }
+        table tbody tr {
+            transition: background-color 0.2s ease;
+        }
+        table tbody tr:hover {
+            background-color: rgba(124, 58, 237, 0.15);
+            border-left: 3px solid #d946ef;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <h1 class="text-3xl md:text-4xl font-extrabold text-center mb-6" style="background: linear-gradient(135deg, #d946ef 0%, #ec4899 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;">
+            One-Way Continuous Slab Designer (ACI 318)
+        </h1>
+
+        <!-- Main Grid Layout -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+
+            <!-- Input and Options Column (Col 1) -->
+            <div class="lg:col-span-1 space-y-6">
+
+                <!-- 1. Design Inputs -->
+                <div id="input-frame" class="card p-5">
+                    <h2 class="text-lg font-bold mb-4 text-slate-200 flex items-center">
+                        <i data-lucide="calculator" class="w-5 h-5 mr-2 text-primary-color"></i> Design Inputs
+                    </h2>
+                    <div id="input-form" class="space-y-3">
+                        <!-- Inputs will be generated here by JS -->
+                    </div>
+                    
+                    <div class="mt-6 border-t pt-4">
+                        <h3 class="text-md font-bold mb-2 text-slate-200">Centerline Span Lengths (L in ft)</h3>
+                        <div id="span-length-inputs" class="space-y-3">
+                            <!-- Dynamic L inputs go here -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Slab/Support Options -->
+                <div id="options-frame" class="card p-5">
+                    <h2 class="text-lg font-bold mb-4 text-slate-200 flex items-center">
+                        <i data-lucide="settings-2" class="w-5 h-5 mr-2 text-primary-color"></i> Slab/Support Options
+                    </h2>
+
+                    <div class="mb-4">
+                        <p class="input-label mb-1">Number of Spans:</p>
+                        <div class="flex flex-wrap space-x-4">
+                            <!-- Span Options -->
+                            <label><input type="radio" name="num_spans" value="2" checked onchange="updateSpanInputs(); updateDiagram();"> 2</label>
+                            <label><input type="radio" name="num_spans" value="3" onchange="updateSpanInputs(); updateDiagram();"> 3</label>
+                            <label><input type="radio" name="num_spans" value="4" onchange="updateSpanInputs(); updateDiagram();"> 4</label>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <p class="input-label mb-1">Moment Coefficient Basis:</p>
+                        <div class="flex space-x-4">
+                            <label class="inline-flex items-center space-x-2"><input type="radio" name="support_type" value="Beam" checked> <span>Beam (C<span class="sub-label">m</span>)</span></label>
+                            <label class="inline-flex items-center space-x-2"><input type="radio" name="support_type" value="Column"> <span>Column (B<span class="sub-label">m</span>)</span></label>
+                        </div>
+                    </div>
+
+                    <div class="border p-3 rounded-lg bg-slate-800/30 border-slate-600">
+                        <p class="font-semibold mb-2 text-slate-200">Active Span Conditions (for h<span class="sub-label">min</span>)</p>
+                        <div id="span-conditions" class="grid grid-cols-2 gap-2 text-sm">
+                            <label class="inline-flex items-center"><input type="checkbox" name="h_min_check" value="20"> <span>Simply Supported (L<span class="sub-label">n</span>/20)</span></label>
+                            <label class="inline-flex items-center"><input type="checkbox" name="h_min_check" value="24" checked> <span>One End Continuous (L<span class="sub-label">n</span>/24)</span></label>
+                            <label class="inline-flex items-center"><input type="checkbox" name="h_min_check" value="28" checked> <span>Two End Continuous (L<span class="sub-label">n</span>/28)</span></label>
+                            <label class="inline-flex items-center"><input type="checkbox" name="h_min_check" value="10"> <span>Cantilever (L<span class="sub-label">n</span>/10)</span></label>
+                        </div>
+                        <p class="text-xs" style="color: var(--text-light);">Governing Condition: <span id="governing-span" style="color: var(--accent); font-weight: 700;">N/A</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Diagram and Button Column (Col 2) -->
+            <div class="lg:col-span-2 space-y-6">
+                <!-- Diagram Frame -->
+                <div id="diagram-frame" class="card p-5 ">
+                    <h2 class="text-lg font-bold mb-4 text-slate-200 flex items-center">
+                        <i data-lucide="line-chart" class="w-5 h-5 mr-2 text-primary-color"></i> Slab Diagram (Visualization)
+                    </h2>
+                    <div class="bg-white border rounded-lg overflow-x-auto">
+                        <!-- Added border-2 border-gray-300 to make the canvas clearly visible -->
+                        <canvas id="diagram-canvas" width="700" height="250" class="w-full border-2 border-gray-300"></canvas>
+                    </div>
+                </div>
+                
+                <!-- Calculate Button -->
+                <button id="calculate-btn" onclick="runDesign()" class="w-full text-white font-bold py-3 rounded-lg shadow-lg transition duration-150 ease-in-out flex items-center justify-center" style="background: linear-gradient(135deg, #7c3aed 0%, #d946ef 100%); border: none; cursor: pointer;" onmouseover="this.style.opacity='0.9'" onmouseout="this.style.opacity='1'">
+                    <i data-lucide="play" class="w-5 h-5 mr-2"></i> Calculate Slab Design
+                </button>
+            </div>
+        </div>
+
+        <!-- Results Area (Below Inputs) -->
+        <div id="results-container" class="space-y-6">
+
+            <!-- General Info -->
+            <div id="general-info-frame" class="card p-5">
+                <h2 class="text-lg font-bold mb-3 text-slate-200 flex items-center">
+                    <i data-lucide="info" class="w-5 h-5 mr-2 text-primary-color"></i> General Design Info & Properties
+                </h2>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm">
+                    <p id="beta-label" class="font-semibold text-gray-800"></p>
+                    <p id="h-min-label" class="font-semibold text-gray-800"></p>
+                    <p id="loads-label" class="text-gray-600"></p>
+                    <p id="d-label" class="text-gray-600"></p>
+                </div>
+            </div>
+            
+            <!-- Flexural Reinforcement Table -->
+            <div id="flexural-frame" class="card p-5">
+                <h2 class="text-lg font-bold mb-4 text-slate-200 flex items-center">
+                    <i data-lucide="layers-3" class="w-5 h-5 mr-2 text-primary-color"></i> Flexural Reinforcement Requirements
+                </h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="treeview-header">
+                            <tr>
+                                <th class="text-left whitespace-nowrap">Location</th>
+                                <th>M<span class="sub-label">u</span> (k-ft/ft)</th>
+                                <th>A<span class="sub-label">s,req</span> (in<span class="sup-label">2</span>/ft)</th>
+                                <th>A<span class="sub-label">s,min</span> (in<span class="sup-label">2</span>/ft)</th>
+                                <th>S<span class="sub-label">gov</span> (in)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="flexural-results-body" class="divide-y" style="background-color: #0f0a1a; border-color: rgba(217, 70, 239, 0.2); color: #f1f5f9;">
+                            <!-- Results populated here -->
+                            <tr><td colspan="5" class="py-3" style="color: #94a3b8;">Run calculation to see results.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Final Summary Table -->
+            <div id="summary-frame" class="card p-5">
+                <h2 class="text-lg font-bold mb-4 text-slate-200 flex items-center">
+                    <i data-lucide="list-checks" class="w-5 h-5 mr-2 text-primary-color"></i> Final Reinforcement Summary
+                </h2>
+                <div class="overflow-x-auto">
+                    <table class="min-w-full divide-y divide-gray-200">
+                        <thead class="treeview-header">
+                            <tr>
+                                <th class="text-left whitespace-nowrap">Reinforcement Type</th>
+                                <th>Bar</th>
+                                <th>Spacing c/c</th>
+                            </tr>
+                        </thead>
+                        <tbody id="summary-results-body" class="divide-y" style="background-color: #0f0a1a; border-color: rgba(217, 70, 239, 0.2); color: #f1f5f9;">
+                            <!-- Results populated here -->
+                            <tr><td colspan="3" class="py-3" style="color: #94a3b8;">Run calculation to see final spacing.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Custom Modal/Alert for messages -->
+    <div id="message-modal" class="fixed inset-0 bg-gray-900 bg-opacity-50 hidden items-center justify-center p-4 z-50">
+        <div class="bg-white rounded-lg shadow-xl max-w-sm w-full p-6">
+            <h3 id="modal-title" class="text-xl font-bold mb-4 text-red-600">Error</h3>
+            <p id="modal-body" class="text-gray-700 mb-6"></p>
+            <button onclick="document.getElementById('message-modal').classList.add('hidden')" class="w-full bg-red-500 hover:bg-red-700 text-white font-bold py-2 rounded-lg transition">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Globals & Helper Functions ---
+        let calculatedThicknessH = 0.0;
+        
+        // Removed 'clear_span' from main config. It's now handled dynamically.
+        const INPUTS_CONFIG = [
+            { id: 'L_longer', label: "Span Length (Longer)", unit: "ft", value: 12, type: 'number' },
+            { id: 'L_shorter', label: "Span Length (Shorter)", unit: "ft", value: 7, type: 'number' },
+            { id: 'col_length', label: "Column Length", unit: "ft", value: 1, type: 'number' },
+            { id: 'DL', label: "Dead Load, DL", unit: "psf", value: 77, type: 'number' },
+            { id: 'LL', label: "Live Load, LL", unit: "psf", value: 130, type: 'number' },
+            { id: 'fc_ksi', label: "Concrete Strength, f'<span class='sub-label'>c</span>", unit: "ksi", value: 4.0, type: 'number', step: 0.1 },
+            { id: 'bar_num_calc', label: "Bar Num for d-calc", unit: "#", value: 4, type: 'number', min: 3, max: 8 },
+            { id: 'bar_num_main', label: "Main Bar Number", unit: "#", value: 5, type: 'number', min: 3, max: 8 },
+            { id: 'bar_num_dist', label: "Dist. Bar Number", unit: "#", value: 3, type: 'number', min: 3, max: 8 },
+        ];
+        
+        const FY_OPTIONS = [40, 50, 60];
+
+        function showMessage(title, body, isError = true) {
+            const modal = document.getElementById('message-modal');
+            document.getElementById('modal-title').textContent = title;
+            document.getElementById('modal-body').textContent = body;
+            
+            const titleEl = document.getElementById('modal-title');
+            const buttonEl = modal.querySelector('button');
+
+            if (isError) {
+                titleEl.classList.remove('text-green-600');
+                titleEl.classList.add('text-red-600');
+                buttonEl.classList.remove('bg-green-500', 'hover:bg-green-700');
+                buttonEl.classList.add('bg-red-500', 'hover:bg-red-700');
+            } else {
+                titleEl.classList.remove('text-red-600');
+                titleEl.classList.add('text-green-600');
+                buttonEl.classList.remove('bg-red-500', 'hover:bg-red-700');
+                buttonEl.classList.add('bg-green-500', 'hover:bg-green-700');
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function feetAndInches(number) {
+            if (number < 0) return "Err";
+            
+            let feet = Math.floor(number);
+            let inches = Math.round((number - feet) * 12);
+            
+            if (inches === 12) {
+                feet += 1;
+                inches = 0;
+            }
+            return `${feet}' ${inches}\"`;
+        }
+
+        function barArea(barNum) {
+            const diameterIn = barNum / 8.0;
+            return Math.PI * (diameterIn ** 2) / 4.0;
+        }
+
+        function getInputValue(id) {
+            const el = document.getElementById(id);
+            if (!el || !el.value) throw new Error(`Input field ${id} is missing or empty.`);
+            const value = parseFloat(el.value);
+            if (isNaN(value) || value <= 0) {
+                const labelEl = document.querySelector(`label[for="${id}"]`);
+                const labelText = labelEl ? labelEl.textContent.split(':')[0] : id;
+                throw new Error(`Invalid or non-positive value for ${labelText}.`);
+            }
+            return value;
+        }
+
+        function getRadioValue(name) {
+            const checked = document.querySelector(`input[name="${name}"]:checked`);
+            return checked ? checked.value : null;
+        }
+        
+        // New: Function to retrieve all CENTERLINE (L) values as an array of numbers
+        function getLValues() {
+            const spanInputs = document.querySelectorAll('#span-length-inputs input[type="number"]');
+            const lValues = [];
+            
+            if (spanInputs.length === 0) {
+                 // Fallback if the user hasn't selected an option yet
+                return [12.0, 12.0]; 
+            }
+
+            spanInputs.forEach((input, index) => {
+                const value = parseFloat(input.value);
+                if (isNaN(value) || value <= 0) {
+                    throw new Error(`Invalid or non-positive value for Span ${index + 1} Centerline Length (L).`);
+                }
+                lValues.push(value);
+            });
+            return lValues;
+        }
+
+        // New: Function to calculate and retrieve all CLEAR SPAN (Ln) values
+        function getLnValues(lValues, colL) {
+            // L_n = L - ColL
+            const LnValues = lValues.map(L => L - colL);
+            
+            LnValues.forEach((Ln, index) => {
+                if (Ln <= 0) {
+                    throw new Error(`Clear Span for Span ${index + 1} (L_n) is non-positive. Centerline Span must be greater than Column Length.`);
+                }
+            });
+            return LnValues;
+        }
+
+
+        // --- UI Setup ---
+        function generateInputs() {
+            const form = document.getElementById('input-form');
+            form.innerHTML = '';
+            
+            // Standard Inputs
+            INPUTS_CONFIG.forEach(conf => {
+                const html = `
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <label for="${conf.id}" class="input-label text-sm">${conf.label}:</label>
+                        <div class="flex items-center space-x-2">
+                            <input type="${conf.type}" id="${conf.id}" value="${conf.value}" 
+                                class="w-20 text-right p-1 border rounded-md focus:ring-primary-color bg-slate-900 text-slate-200 border-slate-600"
+                                ${conf.step ? `step="${conf.step}"` : ''}
+                                ${conf.min ? `min="${conf.min}"` : ''}
+                                ${conf.max ? `max="${conf.max}"` : ''}
+                                onchange="if(this.id === 'col_length') updateDiagram()"
+                            >
+                            <span class="text-slate-400 text-xs w-8 text-left">${conf.unit}</span>
+                        </div>
+                    </div>
+                `;
+                form.insertAdjacentHTML('beforeend', html);
+            });
+
+            // Fy Input (Radio Buttons)
+            const fyHtml = `
+                <div class="flex justify-between items-center pt-2">
+                    <span class="input-label text-sm">Yield Strength, F<span class="sub-label">y</span> (ksi):</span>
+                    <div class="flex space-x-3 items-center">
+                        ${FY_OPTIONS.map(val => `
+                            <label class="text-sm inline-flex items-center"><input type="radio" name="fy_ksi" value="${val}" ${val === 60 ? 'checked' : ''}> <span class="ml-1">${val}</span></label>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+            form.insertAdjacentHTML('beforeend', fyHtml);
+            
+            // Initialize lucide icons after injecting HTML
+            lucide.createIcons();
+        }
+        
+        // New: Function to dynamically generate L inputs
+        function updateSpanInputs() {
+            const numSpans = parseInt(getRadioValue('num_spans'));
+            const container = document.getElementById('span-length-inputs');
+            container.innerHTML = '';
+            
+            const effectiveSpans = numSpans;
+            
+            for (let i = 1; i <= effectiveSpans; i++) {
+                const labelText = `Span ${i} ($L$):`;
+                
+                const html = `
+                    <div class="flex justify-between items-center border-b pb-2">
+                        <label for="L_span_${i}" class="input-label text-sm">${labelText}</label>
+                        <div class="flex items-center space-x-2">
+                            <input type="number" id="L_span_${i}" value="12.0" min="1" step="0.1"
+                                class="w-20 text-right p-1 border rounded-md focus:ring-primary-color bg-slate-900 text-slate-200 border-slate-600"
+                                onchange="updateDiagram()"
+                            >
+                            <span class="text-slate-400 text-xs w-8 text-left">ft</span>
+                        </div>
+                    </div>
+                `;
+                container.insertAdjacentHTML('beforeend', html);
+            }
+        }
+
+
+        // --- Diagram Drawing ---
+
+        function drawSlabDiagram() {
+            const canvas = document.getElementById('diagram-canvas');
+            const ctx = canvas.getContext('2d');
+            canvas.width = 700; // Fixed canvas width
+            canvas.height = 250; // Fixed canvas height
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            // Set canvas background to pure white
+            ctx.fillStyle = '#ffffff'; 
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            let LValues, LnValues, ColL, N_spans_input;
+            try {
+                ColL = getInputValue('col_length');
+                N_spans_input = parseInt(getRadioValue('num_spans'));
+                LValues = getLValues();
+                LnValues = getLnValues(LValues, ColL); // Calculated L_n
+                
+            } catch (e) {
+                ctx.fillStyle = 'gray';
+                ctx.font = '12px Arial';
+                ctx.textAlign = 'center';
+                ctx.fillText("Enter all required input values to draw diagram.", canvas.width / 2, canvas.height / 2);
+                return;
+            }
+
+            const hIn = calculatedThicknessH || 6.0; 
+
+            // --- Determine how many spans to draw visually ---
+            const spansToDraw = LnValues.length;
+            const numColumns = spansToDraw + 1;
+            
+            // Calculate total length for scaling
+            let totalRelativeLength = 0;
+            for(let i = 0; i < spansToDraw; i++) {
+                totalRelativeLength += LnValues[i];
+            }
+            totalRelativeLength += numColumns * ColL;
+            
+            const margin = 30;
+            const maxDrawWidth = canvas.width - 2 * margin;
+            
+            const scaleFactor = totalRelativeLength > 0 ? maxDrawWidth / totalRelativeLength : 50;
+            
+            const ColWpx = ColL * scaleFactor;
+            
+            // Coordinates setup
+            let currentX = margin;
+            const XStart = margin;
+            const YTop = 50; 
+            const YSlabBottom = YTop + hIn * 8; 
+            const YColBottom = 220; 
+
+            ctx.lineWidth = 1;
+            ctx.strokeStyle = 'black';
+            ctx.fillStyle = '#C0C0C0'; 
+
+            const momentLines = [];
+
+            // Helper for Arrowheads 
+            function drawArrowHead(x, y, color, isLeft) {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                if (isLeft) {
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x + 8, y - 4);
+                    ctx.lineTo(x + 8, y + 4);
+                } else {
+                    ctx.moveTo(x, y);
+                    ctx.lineTo(x - 8, y - 4);
+                    ctx.lineTo(x - 8, y + 4);
+                }
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            // 1. Draw Columns and Span Dimensions (Iterate over columns 0 to numColumns-1)
+            for (let i = 0; i < numColumns; i++) {
+                const X1Col = currentX;
+                const X2Col = currentX + ColWpx;
+                
+                // --- Draw the Column (Support) ---
+                ctx.fillStyle = '#cccccc';
+                ctx.strokeStyle = 'black';
+                
+                // No continuation dashed lines needed as max is N=4
+                ctx.setLineDash([]);
+                
+                ctx.fillRect(X1Col, YTop, ColWpx, YColBottom - YTop);
+                ctx.strokeRect(X1Col, YTop, ColWpx, YColBottom - YTop);
+                
+                // Column Label 
+                ctx.fillStyle = 'black';
+                ctx.font = '10px Arial bold'; 
+                ctx.textAlign = 'center';
+                ctx.fillText(`Col = ${ColL.toFixed(2)} ft`, X1Col + ColWpx / 2, YColBottom + 10);
+                
+                ctx.setLineDash([]); // Reset line dash
+
+                // --- Moment Region Logic (Moment at Support 'i') ---
+                const YMom = YTop - 20; // Dimension line Y position
+
+                // Note: i=0 is left ext support, i=numColumns-1 is right ext support
+                const Ln_prev = i > 0 ? LnValues[i - 1] : LnValues[0]; // L_n of the span to the left
+                const Ln_next = i < spansToDraw ? LnValues[i] : LnValues[spansToDraw - 1]; // L_n of the span to the right (or end span)
+                
+                const L_eff = Math.max(Ln_prev, Ln_next); // Governing L_n for the support moment
+                
+                let color, label, momentX1, momentX2;
+                
+                // A) Left Exterior Support (i=0) - Negative Moment $L_n/5$ from face of support
+                if (i === 0) {
+                    const L5px = LnValues[i] / 5.0 * scaleFactor;
+                    color = 'blue';
+                    // Label should be L/5 of the current span (LnValues[i]) + ColL
+                    label = feetAndInches(LnValues[i] / 5.0 + ColL/2); 
+                    
+                    momentX1 = X1Col + (ColL/2)*scaleFactor; // Left face of Col
+                    momentX2 = X2Col + L5px; // L/5 into the span
+                    
+                    // Bar Cutoff Span: X1Col to momentX2
+                    momentLines.push({ x1: momentX1, y: YMom, x2: momentX2, color, label, labelX: momentX1 + L5px / 2, slabX1: momentX1, slabX2: momentX2 });
+
+                } 
+                
+                // B) Interior Supports (i > 0 and i < numColumns - 1) - Negative Moment $L_n/3$ from face of support
+                else if (i > 0 && i < numColumns - 1) {
+                    // Use L/3 of the clear spans adjacent to the support
+                    const L3px_prev = Ln_prev / 3.0 * scaleFactor;
+                    const L3px_next = Ln_next / 3.0 * scaleFactor;
+                    
+                    color = 'red';
+                    // Label should show total length of negative moment bar (L/3 prev + ColL + L/3 next)
+                    label = feetAndInches(Ln_prev / 3.0 + ColL + Ln_next / 3.0);
+                    
+                    momentX1 = X1Col - L3px_prev ;
+                    momentX2 = X2Col + L3px_next ;
+
+                    // Bar Cutoff Span: momentX1 to momentX2
+                    momentLines.push({ x1: momentX1, y: YMom, x2: momentX2, color, label, labelX: X1Col + ColWpx / 2, slabX1: momentX1, slabX2: momentX2 });
+
+                } 
+                
+                // C) Right Exterior Support (i = numColumns - 1)
+                else if (i === numColumns - 1) {
+                    // This applies when the slab ends (N=2, 3, or 4 spans)
+                    const L5px = Ln_prev / 5.0 * scaleFactor; // Ln_prev is the last span (LnValues[i-1])
+                    
+                    color = 'green';
+                    // Label should be L/5 of the last span (Ln_prev) + ColL
+                    label = feetAndInches(Ln_prev / 5.0 + ColL/2);
+                    
+                    momentX1 = X1Col - L5px ; // L/5 into the last span
+                    momentX2 = X2Col - (ColL/2)*scaleFactor; // Right face of Col
+
+                    // Bar Cutoff Span: momentX1 to X2Col
+                    momentLines.push({ x1: momentX1, y: YMom, x2: momentX2, color, label, labelX: X1Col - L5px / 2 + ColWpx/2, slabX1: momentX1, slabX2: momentX2 });
+                }
+
+
+                // --- Clear Span Dimensions (Below slab) ---
+                if (i < spansToDraw) {
+                    const Ln = LnValues[i];
+                    const LnWpx = Ln * scaleFactor;
+
+                    const X1Span = X2Col;
+                    const X2Span = X2Col + LnWpx;
+                    const YDimSpan = YColBottom - 50; 
+                    
+                    // Dimension line
+                    ctx.beginPath();
+                    ctx.strokeStyle = 'black';
+                    ctx.lineWidth = 1;
+                    ctx.moveTo(X1Span, YDimSpan);
+                    ctx.lineTo(X2Span, YDimSpan);
+                    ctx.stroke();
+                    
+                    // Arrowheads
+                    ctx.beginPath();
+                    ctx.moveTo(X1Span, YDimSpan - 3); ctx.lineTo(X1Span, YDimSpan + 3); ctx.stroke();
+                    ctx.beginPath();
+                    ctx.moveTo(X2Span, YDimSpan - 3); ctx.lineTo(X2Span, YDimSpan + 3); ctx.stroke();
+
+                    // Span Label
+                    ctx.fillStyle = 'black';
+                    ctx.font = '11px Arial bold'; 
+                    ctx.fillText(`L_n = ${Ln.toFixed(2)} ft`, X1Span + LnWpx / 2, YDimSpan + 10);
+                    
+                    currentX = X2Span;
+                } else {
+                    currentX = X2Col;
+                }
+            }
+            
+            const XSlabEnd = currentX; // This is the right face of the last column
+
+            // 4. Draw Slab Body (Rectangle)
+            ctx.fillStyle = '#E0E0E0';
+            ctx.setLineDash([]);
+            ctx.fillRect(XStart, YTop, XSlabEnd - XStart, YSlabBottom - YTop);
+            ctx.strokeRect(XStart, YTop, XSlabEnd - XStart, YSlabBottom - YTop);
+            
+            // 5. Draw Bottom Reinforcement Detail
+            
+            // Dotted line (Distribution/Shrinkage Steel position)
+            const YDottedLine = YSlabBottom - 8; 
+            ctx.beginPath();
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([5, 5]);
+            // Draw from XStart to XSlabEnd (across the entire span)
+            ctx.moveTo(XStart, YDottedLine); 
+            ctx.lineTo(XSlabEnd, YDottedLine);
+            ctx.stroke();
+
+            // Solid line below the dotted line (Represents secondary layer/tie)
+            const YSolidLine = YSlabBottom - 6; 
+            ctx.beginPath();
+            ctx.strokeStyle = 'black';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([]);
+            // Draw from XStart to XSlabEnd (across the entire span)
+            ctx.moveTo(XStart, YSolidLine); 
+            ctx.lineTo(XSlabEnd, YSolidLine);
+            ctx.stroke();
+
+
+            // 6. Draw Moment Dimension Lines 
+            const YMom = YTop - 20; // Must be defined here for Bar Cutoff calculation
+            momentLines.forEach(line => {
+                // Draw dimension line (solid, thick, colored)
+                ctx.beginPath();
+                ctx.strokeStyle = line.color;
+                ctx.lineWidth = 3;
+                ctx.setLineDash([]); 
+                ctx.moveTo(line.x1, line.y);
+                ctx.lineTo(line.x2, line.y);
+                ctx.stroke();
+                
+                // Draw Arrowheads
+                drawArrowHead(line.x1, line.y, line.color, true); // Left arrow head
+                drawArrowHead(line.x2, line.y, line.color, false); // Right arrow head
+                
+                // Label
+                ctx.fillStyle = 'black';
+                ctx.font = '11px Arial bold';
+                ctx.textAlign = 'center';
+                ctx.fillText(line.label, line.labelX, line.y - 10);
+            });
+            ctx.setLineDash([]); // Final reset
+
+            // 7. Draw Bar Cutoff Lines (The black line inside the slab near the top)
+            const YCutoffInside = YTop + 10; // 10 pixels down from the top edge of the slab
+            const YCutoffBelow = YCutoffInside + 25; // Below the cutoff lines for connecting segments
+            
+            momentLines.forEach((line, index) => {
+                // This line shows the extent of the negative steel (bar cutoff)
+                ctx.beginPath();
+                ctx.strokeStyle = 'black'; // Must be black
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([]);
+                // DRAW FROM SLAB START TO SLAB END (the calculated extent, line.slabX1 to line.slabX2)
+                ctx.moveTo(line.slabX1, YCutoffInside);
+                ctx.lineTo(line.slabX2, YCutoffInside);
+                ctx.stroke();
+                
+                // Label the top cutoff line (A, C, E, etc. - skipping B, D)
+                const topLabel = String.fromCharCode(65 + index * 2); // A, C, E, G...
+                ctx.fillStyle = 'black';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                const midPointTop = (line.slabX1 + line.slabX2) / 2;
+                ctx.fillText(topLabel, midPointTop, YCutoffInside - 8);
+            });
+            
+            // Draw connecting lines (B, D, etc.) between consecutive bar cutoff segments
+            for (let i = 0; i < momentLines.length - 1; i++) {
+                const currentLine = momentLines[i];
+                const nextLine = momentLines[i + 1];
+                
+                // Draw vertical/connecting line from end of current to start of next (below the cutoff)
+                ctx.beginPath();
+                ctx.strokeStyle = 'black';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([]);
+                
+                // Connect from right end of current line to left end of next line
+                ctx.moveTo(currentLine.slabX2, YCutoffBelow);
+                ctx.lineTo(nextLine.slabX1, YCutoffBelow);
+                ctx.stroke();
+                
+                // Label the connecting line (B, D, F, etc.)
+                const connectLabel = String.fromCharCode(66 + i * 2); // B, D, F...
+                ctx.fillStyle = 'black';
+                ctx.font = 'bold 12px Arial';
+                ctx.textAlign = 'center';
+                const midPointConnect = (currentLine.slabX2 + nextLine.slabX1) / 2;
+                ctx.fillText(connectLabel, midPointConnect, YCutoffBelow - 5);
+            }
+        }
+        
+        function updateDiagram() {
+             // Use a slight delay to ensure all inputs are registered before drawing
+            setTimeout(drawSlabDiagram, 50);
+        }
+
+        // --- Main Design Logic ---
+
+        function runDesign() {
+            try {
+                // 1. Retrieve and Validate Inputs
+                const L_l = getInputValue('L_longer');
+                const L_s = getInputValue('L_shorter');
+                const ColL = getInputValue('col_length');
+                const DL = getInputValue('DL'); // psf 
+                const LL = getInputValue('LL'); // psf 
+                const fc_ksi = getInputValue('fc_ksi');
+                const fy_ksi = parseInt(getRadioValue('fy_ksi'));
+                
+                const bar_num_calc = getInputValue('bar_num_calc');
+                const bar_num_main = getInputValue('bar_num_main');
+                const bar_num_dist = getInputValue('bar_num_dist');
+                
+                const num_spans = parseInt(getRadioValue('num_spans'));
+                const support_type = getRadioValue('support_type');
+                
+                const LValues = getLValues();
+                const LnValues = getLnValues(LValues, ColL); // Calculated L_n
+                const LnMin = Math.min(...LnValues); // Smallest L_n for h_min calculation
+
+                // 2. Beta Check
+                const beta = L_l / L_s;
+                if (beta > 2.0) {
+                    document.getElementById('beta-label').innerHTML = `Slab Check (&beta;=${beta.toFixed(2)}): <span style="color: #fca5a5; font-weight: 700;">TWO-WAY SLAB (&beta; > 2.0).</span> Design criteria not applicable.`;
+                    updateDiagram();
+                    return;
+                }
+                document.getElementById('beta-label').innerHTML = `Slab Check (&beta;=${beta.toFixed(2)}): <span style="color: #86efac; font-weight: 700;">ONE-WAY SLAB (&beta; &le; 2.0).</span> Assumptions: Cover=0.75", &phi;=0.9.`;
+                
+                // 3. Calculate Minimum Required Slab Thickness (h_min) - Uses LnMin (smallest clear span)
+                const hMinChecks = {
+                    'Simply Supported ($L_n$/20)': 20,
+                    'One End Continuous ($L_n$/24)': 24,
+                    'Two End Continuous ($L_n$/28)': 28,
+                    'Cantilever ($L_n$/10)': 10
+                };
+                
+                let hMaxCalc = 0;
+                let criticalCondition = "None Selected";
+
+                document.querySelectorAll('input[name="h_min_check"]:checked').forEach(checkbox => {
+                    const divisor = parseInt(checkbox.value);
+                    const conditionName = checkbox.parentNode.textContent.trim();
+                    const h_calc = (LnMin * 12) / divisor; // Use LnMin here
+
+                    if (h_calc > hMaxCalc) {
+                        hMaxCalc = h_calc;
+                        criticalCondition = conditionName;
+                    }
+                });
+
+                if (hMaxCalc === 0) {
+                    throw new Error("At least one span condition must be selected for the h_min calculation.");
+                }
+
+                const h = Math.ceil(hMaxCalc);
+                calculatedThicknessH = h;
+                
+                document.getElementById('governing-span').innerHTML = `${criticalCondition} (Min L<span class="sub-label">n</span> of ${LnMin.toFixed(2)} ft) (${hMaxCalc.toFixed(3)} in)`;
+                document.getElementById('h-min-label').innerHTML = `Governing Slab Thickness (h): <span style="font-weight: 700; color: #60a5fa;">${h.toFixed(0)} inches</span> (Calculated and Rounded Up)`;
+                
+                // 4. Self Weight and Total Factored Load (Wu)
+                const s_w = (h * 150) / 12; // psf, based on CALCULATED h
+                const Wu = (LL * 1.6) + ((DL + s_w) * 1.2);
+                document.getElementById('loads-label').innerHTML = `Self Weight (s<span class="sub-label">w</span>): ${s_w.toFixed(2)} psf | Total Factored Load (W<span class="sub-label">u</span>): ${Wu.toFixed(2)} psf`;
+
+                // 5. Effective Depth (d)
+                const diaCalcIn = bar_num_calc / 8.0; 
+                const d = h - 0.75 - (diaCalcIn / 2.0); 
+
+                if (d <= 0) {
+                    throw new Error(`Effective depth 'd' is non-positive (${d.toFixed(2)} in).\nCalculated thickness (h=${h.toFixed(0)} in) is too small. Increase Minimum Span or decrease bar size.`);
+                }
+                document.getElementById('d-label').innerHTML = `Effective Depth (d): ${d.toFixed(3)} inches (Using #${bar_num_calc} bar for cover)`;
+
+                // 6. Moment Coefficients and Required Steel Calculation
+                const fc_psi = fc_ksi * 1000.0;
+                const fy_psi = fy_ksi * 1000.0;
+                const b = 12.0; // 1-foot wide strip (in)
+                const phi = 0.9;
+                
+                const ABarMain = barArea(bar_num_main);
+                let mainBarSpacingResults = []; 
+                
+                const AsMinFlexRatio = (fy_ksi <= 50) ? 0.0020 : 0.0018;
+                const AsMin = AsMinFlexRatio * b * h;
+                
+                const flexuralResultsBody = document.getElementById('flexural-results-body');
+                flexuralResultsBody.innerHTML = ''; // Clear table
+                
+                // Define ACI Moment Coefficients (C) based on span count
+                function getCoeffs(N, type) {
+                    if (N === 2) {
+                        return type === "Beam" ? 
+                            {"Ext. Support (End) (-)": 1/24, "End Span (+)": 1/14, "Int. Support (-)": 1/9} :
+                            {"Ext. Support (End) (-)": 1/16, "End Span (+)": 1/16, "Int. Support (-)": 1/9};
+                    } else { // N >= 3
+                        return type === "Beam" ?
+                            {
+                                "Ext. Support (End) (-)": 1/24, 
+                                "Int. Support (End Span) (-)": 1/10, 
+                                "Interior Span (+)": 1/16,
+                                "Int. Support (Others) (-)": 1/11, 
+                                "End Span (+)": 1/14, 
+                            } :
+                            { // Column Supports (N=3, 4) - MODIFIED based on user request
+                                "Ext. Support (End) (-)": 1/16, // Changed from 1/14 to 1/16
+                                "Int. Support (End Span) (-)": 1/10, 
+                                "Interior Span (+)": 1/16,
+                                "Int. Support (Others) (-)": 1/11, 
+                                "End Span (+)": 1/14, // Changed from 1/16 to 1/14
+                            };
+                    }
+                }
+                
+                // Find all critical span/support moments
+                const allMoments = [];
+                const N_actual = LnValues.length;
+                let locationCounter = 0; // For A, B, C labels
+                const coeffs = getCoeffs(N_actual, support_type);
+
+                for (let i = 0; i < N_actual; i++) {
+                    const Ln = LnValues[i];
+                    
+                    // L_n values for adjacent spans (needed for interior supports)
+                    const Ln_prev = i > 0 ? LnValues[i-1] : Ln;
+                    const Ln_next = i < N_actual - 1 ? LnValues[i+1] : Ln;
+
+                        // --- Negative Moment at Support i (Support to the LEFT of Span i) ---
+                        const supportIndex = i; 
+                        let C_neg, Ln_neg, location_neg;
+                    
+                        if (supportIndex === 0) {
+                            // Exterior Support Left
+                            C_neg = coeffs["Ext. Support (End) (-)"];
+                            Ln_neg = Ln;
+                            location_neg = `${String.fromCharCode(65 + locationCounter++)} (Ext. Left Support) (-)`;
+                        } else if (N_actual === 2 && supportIndex === 1) {
+                            // Single Interior Support for 2-span system
+                             C_neg = coeffs["Int. Support (-)"];
+                             Ln_neg = (Ln_prev + Ln) / 2.0;
+                             location_neg = `${String.fromCharCode(65 + locationCounter++)} (Int. Support) (-)`;
+                        } else if (N_actual >= 3 && supportIndex === 1) {
+                            // First Interior Support (adjacent to end span)
+                             C_neg = coeffs["Int. Support (End Span) (-)"];
+                             Ln_neg = (Ln_prev + Ln) / 2.0; // Ln_prev is Ln[0], Ln is Ln[1]
+                             location_neg = `${String.fromCharCode(65 + locationCounter++)} (1st Int. Support) (-)`;
+                        } else if (N_actual >= 3 && supportIndex > 1) {
+                            // Other Interior Supports (2, 3, etc.)
+                             C_neg = coeffs["Int. Support (Others) (-)"];
+                             Ln_neg = (Ln_prev + Ln) / 2.0;
+                             location_neg = `${String.fromCharCode(65 + locationCounter++)} (Mid-Int. Support) (-)`;
+                        }
+                    
+                        if (C_neg) {
+                            allMoments.push({
+                                location: location_neg,
+                                C: C_neg,
+                                Ln_moment: Ln_neg
+                            });
+                        }
+
+                        // --- Positive Moments (Mid-Span i) ---
+                        let C_pos, location_pos;
+                        if (N_actual === 2) {
+                            C_pos = coeffs["End Span (+)"];
+                            location_pos = `${String.fromCharCode(65 + locationCounter++)} (Span ${i + 1} Mid-Span) (+)`;
+                        } else { // N >= 3
+                            if (i === 0 || i === N_actual - 1) {
+                                C_pos = coeffs["End Span (+)"];
+                                location_pos = `${String.fromCharCode(65 + locationCounter++)} (Span ${i + 1} Mid-Span, End) (+)`;
+                            } else {
+                                C_pos = coeffs["Interior Span (+)"];
+                                location_pos = `${String.fromCharCode(65 + locationCounter++)} (Span ${i + 1} Mid-Span, Int) (+)`;
+                            }
+                        }
+                        
+                        allMoments.push({
+                            location: location_pos,
+                            C: C_pos,
+                            Ln_moment: Ln // Positive moment uses its own Ln
+                        });
+                }
+                
+                // --- Negative Moment at the Final (Right) Support ---
+                const finalSupportIndex = N_actual;
+                let C_final_neg, Ln_final_neg, location_final_neg;
+                const Ln_last = LnValues[N_actual - 1]; // The last span length
+
+                    if (N_actual === 2) {
+                    // Right Exterior Support for 2 spans
+                    C_final_neg = coeffs["Ext. Support (End) (-)"];
+                    Ln_final_neg = Ln_last;
+                        location_final_neg = `${String.fromCharCode(65 + locationCounter++)} (Ext. Right Support) (-)`;
+                } else if (N_actual >= 3) {
+                    // Right Exterior Support for N>=3 spans
+                    C_final_neg = coeffs["Ext. Support (End) (-)"];
+                    Ln_final_neg = Ln_last;
+                        location_final_neg = `${String.fromCharCode(65 + locationCounter++)} (Ext. Right Support) (-)`;
+                }
+
+                if (C_final_neg) {
+                    allMoments.push({
+                        location: location_final_neg,
+                        C: C_final_neg,
+                        Ln_moment: Ln_final_neg
+                    });
+                }
+                
+                // Ensure unique moments (some codes overlap if N is small)
+                const momentMap = new Map();
+                for (const m of allMoments) {
+                    const key = m.location;
+                    const existing = momentMap.get(key);
+                    // Use the moment with the largest magnitude if a location is duplicated (highly unlikely now)
+                    if (!existing || Math.abs(m.Ln_moment * m.C) > Math.abs(existing.Ln_moment * existing.C)) {
+                        momentMap.set(key, m);
+                    }
+                }
+
+
+                for (const moment of momentMap.values()) {
+                    const { location, C, Ln_moment } = moment;
+                    
+                    const Mu_lb_ft = C * Wu * (Ln_moment ** 2);
+                    const Mu_k_ft = Mu_lb_ft / 1000.0;
+                    const Mu_lb_in = Mu_lb_ft * 12.0; 
+                    
+                    const Ru_psi_no_phi = Mu_lb_in / (b * (d ** 2)); 
+                    
+                    let AsReq = 0;
+                    let SMain = 0;
+                    let isFail = false;
+
+                    try {
+                        const sqrtTerm = 1.0 - (2.0 * Ru_psi_no_phi) / (0.85 * phi * fc_psi);
+
+                        if (sqrtTerm < 0) {
+                            isFail = true;
+                            throw new Error("Section capacity exceeded (sqrt term < 0).");
+                        }
+
+                        const rho = (0.85 * fc_psi / fy_psi) * (1.0 - Math.sqrt(sqrtTerm));
+                        AsReq = rho * b * d; 
+                        
+                        const AsFinal = Math.max(AsReq, AsMin);
+                        
+                        const spacingCalc = (ABarMain / AsFinal) * 12;
+                        const maxSpacing = 2 * h; // ACI 318 max spacing limit (2*h)
+                        SMain = Math.floor(Math.min(spacingCalc, maxSpacing)); 
+
+                        mainBarSpacingResults.push({ location: location, SMain });
+
+                    } catch (e) {
+                        isFail = true;
+                    }
+
+                    const AsReqText = isFail ? "FAIL" : AsReq.toFixed(4);
+                    const SGovText = isFail ? "FAIL" : SMain.toFixed(0);
+                    
+                    const rowClass = isFail ? 'fail-row' : '';
+                    const rowHtml = `
+                        <tr class="${rowClass}">
+                            <td class="px-2 py-2 text-left">${location} (L<span class="sub-label">n</span>=${Ln_moment.toFixed(2)} ft)</td>
+                            <td>${Mu_k_ft.toFixed(2)}</td>
+                            <td>${AsReqText}</td>
+                            <td>${AsMin.toFixed(4)}</td>
+                            <td>${SGovText}</td>
+                        </tr>
+                    `;
+                    flexuralResultsBody.insertAdjacentHTML('beforeend', rowHtml);
+                }
+
+                // 8. Distribution Bar Calculation (Temperature & Shrinkage)
+                const AsDist = AsMinFlexRatio * b * h;
+                const ABarDist = barArea(bar_num_dist);
+                
+                const spacingDistCalc = (ABarDist / AsDist) * 24; 
+                const maxSpacingDist = 5 * h; // ACI 318 max T&S spacing limit (5*h)
+                
+                const SDist = Math.floor(Math.min(spacingDistCalc, maxSpacingDist)); 
+
+                // --- Populate Final Reinforcement Summary Table ---
+                const summaryBody = document.getElementById('summary-results-body');
+                summaryBody.innerHTML = '';
+                
+                const diaDistIn = bar_num_dist / 8.0;
+                const distBarStr = `#${bar_num_dist} (${diaDistIn.toFixed(3)}\")`;
+                summaryBody.insertAdjacentHTML('beforeend', `
+                    <tr>
+                        <td class="px-2 py-2 text-left">Distribution Bar (T&S)</td>
+                        <td>${distBarStr}</td>
+                        <td>${SDist.toFixed(0)}" c/c</td>
+                    </tr>
+                `);
+
+                // Ensure summary lists main-bar spacing for each moment and highlights the governing spacing
+                if (mainBarSpacingResults.length > 0) {
+                    const diaMainIn = bar_num_main / 8.0;
+                    const mainBarStr = `#${bar_num_main} (${diaMainIn.toFixed(3)}\")`;
+
+                    // Insert one row per moment/location for the main bar spacing
+                    mainBarSpacingResults.forEach(r => {
+                        summaryBody.insertAdjacentHTML('beforeend', `
+                            <tr>
+                                <td class="px-2 py-2 text-left">Main Bar - ${r.location}</td>
+                                <td>${mainBarStr}</td>
+                                <td>${r.SMain.toFixed(0)}" c/c</td>
+                            </tr>
+                        `);
+                    });
+
+                    // (No separate governing row — each moment's spacing is shown above)
+                }
+
+
+            } catch (error) {
+                // Handle all errors (input validation, calculation failure)
+                console.error(error);
+                showMessage("Design Error", error.message);
+            }
+            
+            // Final diagram update using the calculated thickness
+            updateDiagram();
+            // Re-initialize lucide icons for any dynamic content
+            lucide.createIcons();
+        }
+
+        // --- Initialization ---
+
+        window.onload = () => {
+            generateInputs();
+            // Initialize dynamic span inputs and fire event to draw diagram
+            updateSpanInputs(); 
+            updateDiagram();
+
+            // Set up event listeners for support type options
+            document.querySelectorAll('input[name="support_type"]').forEach(radio => {
+                radio.addEventListener('change', updateDiagram);
+            });
+
+            // Initial run to populate the span condition check text
+            document.getElementById('governing-span').textContent = 
+                'One End Continuous (L_n/24) (Min L_n of 11.00 ft) (5.5 in)';
+
+            // Re-initialize lucide icons
+            lucide.createIcons();
+        };
+    </script>
+</body>
+</html>
